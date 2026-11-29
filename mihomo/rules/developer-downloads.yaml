@@ -31,8 +31,6 @@ payload:
   # Java / JDK
   - DOMAIN-SUFFIX,openjdk.org
   - DOMAIN-SUFFIX,java.net
-  - DOMAIN-SUFFIX,oracle.com
-  - DOMAIN-SUFFIX,oraclecloud.com
   - DOMAIN-SUFFIX,adoptium.net
   - DOMAIN-SUFFIX,adoptopenjdk.net
   - DOMAIN-SUFFIX,temurin.com
