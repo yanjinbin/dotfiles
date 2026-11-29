@@ -93,19 +93,6 @@ payload:
   - DOMAIN-SUFFIX,gvt2.com
 
   # =====================================================
-  # Google Video / Media
-  # =====================================================
-
-  - DOMAIN-SUFFIX,googlevideo.com
-
-  # =====================================================
-  # Google Network / Telemetry
-  # =====================================================
-
-  - DOMAIN-SUFFIX,nel.cloudflare.com
-  - DOMAIN-SUFFIX,googletagmanager.com
-
-  # =====================================================
   # NotebookLM / Colab / Developer
   # =====================================================
 

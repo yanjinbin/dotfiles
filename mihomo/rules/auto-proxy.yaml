@@ -14,7 +14,6 @@ payload:
   - DOMAIN-SUFFIX,xn--ngstr-lra8j.com
   - DOMAIN-SUFFIX,services.googleapis.cn
   - DOMAIN-SUFFIX,recaptcha.net
-  - DOMAIN-SUFFIX,gstatic.com
   - DOMAIN-SUFFIX,gstatic.cn
   # vscode / dev tools
   - DOMAIN-SUFFIX,visualstudio.com
@@ -23,7 +22,6 @@ payload:
   # gitlab
   - DOMAIN-SUFFIX,gitlab-assets.oss-cn-hongkong.aliyuncs.com
   - DOMAIN-SUFFIX,gitlab-static.net
-  - DOMAIN-SUFFIX,gitlab.com
   - DOMAIN-SUFFIX,gitlab.net
   - DOMAIN-SUFFIX,gitter-static.net
   - DOMAIN-SUFFIX,gitter.im
