@@ -6,3 +6,6 @@ payload:
   - DOMAIN,google.co.jp
   - DOMAIN,google.com.sg
   - DOMAIN-KEYWORD,www.google.
+  - DOMAIN-KEYWORD,encrypted-tbn
+  - DOMAIN,www.gstatic.com
+  - DOMAIN,ssl.gstatic.com
