@@ -1,0 +1,8 @@
+# NAME: sniffer-skip-domain
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+#
+# 预留：sniffer 跳过域名，当前为空。
+
+payload: []

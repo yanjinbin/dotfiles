@@ -1,5 +1,11 @@
-payload:
-  # ── Apple Push Notification Service ──
+# NAME: applestore+
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 1
+# TOTAL: 1
+#
+# App Store 网页入口；其余 Apple 服务由 GEOSITE,apple 兜底。
 
-  # 主域名（最关键）
+payload:
   - DOMAIN-SUFFIX,apps.apple.com

@@ -1,8 +1,14 @@
 # NAME: auto-reject
 # AUTHOR: yanjinbin
 # REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
-# DESCRIPTION: Auto-reject rules (PCDN / Ads / Privacy / Telemetry)
-# UPDATED: 2026-11-17
+# UPDATED: 2026-11-29
+# DOMAIN: 3
+# DOMAIN-SUFFIX: 10
+# DOMAIN-KEYWORD: 5
+# IP-CIDR: 13
+# TOTAL: 31
+#
+# 自动拦截：PCDN / 广告 / 隐私 / 遥测。
 
 payload:
   # ===== Bilibili PCDN / Edge CDN =====

@@ -1,3 +1,17 @@
+# NAME: auto-direct
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN: 1
+# DOMAIN-SUFFIX: 114
+# DOMAIN-KEYWORD: 4
+# IP-CIDR: 17
+# IP-ASN: 1
+# TOTAL: 137
+#
+# 直连兜底：NTP、国内站点、ZJU 校内、腾讯 ASN。
+# 模板以 RULE-SET,auto-direct,DIRECT 引用，条目里不写策略。
+
 payload:
 
   # NTP 校时：必须直连，避免被 geolocation-!cn 分流到代理导致时间不准
@@ -43,7 +57,7 @@ payload:
   - DOMAIN-SUFFIX,u5rq.com
   # 微信/腾讯域名不再单列：订阅里 RULE-SET,tencent 已覆盖
   # （DOMAIN-SUFFIX,qq.com 含 weixin.qq.com/wx.qq.com，另含 qpic/qlogo/gtimg/
-  #  wechat.com/servicewechat.com/weixinbridge.com）。88zhibo.tv 由模板 REJECT。
+  #  wechat.com/servicewechat.com/weixinbridge.com）。
   # tencent 规则集未收录的微信直连域名（原模板内联规则收敛）
   - DOMAIN,slife.xy-asia.com
   - DOMAIN-SUFFIX,wechatos.net

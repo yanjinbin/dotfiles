@@ -1,4 +1,13 @@
+# NAME: temp-proxy
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 1
+# DOMAIN-KEYWORD: 1
+# TOTAL: 2
+#
+# 临时代理域名，验证完请删除。
+
 payload:
   - DOMAIN-SUFFIX,example.com
   - DOMAIN-KEYWORD,sometest
-  # 想临时代理的域名往这丢

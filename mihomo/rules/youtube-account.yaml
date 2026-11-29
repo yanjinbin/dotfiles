@@ -1,4 +1,13 @@
-# 废弃
+# NAME: youtube-account
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN: 2
+# DOMAIN-SUFFIX: 2
+# TOTAL: 4
+#
+# 已废弃：域名已由 GEOSITE,youtube 与 youtube-video 覆盖，模板不再引用。
+
 payload:
   - DOMAIN,www.youtube.com
   - DOMAIN-SUFFIX,youtube.com

@@ -1,11 +1,13 @@
 # NAME: mirouter
 # AUTHOR: yanjinbin
 # REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
-# DESCRIPTION: Xiaomi router (BE6500 Pro / BE3600 Pro) egress rules. All entries DIRECT.
-# UPDATED: 2026-11-26
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 9
+# IP-CIDR: 4
+# TOTAL: 13
 #
-# Referenced as RULE-SET,mirouter,DIRECT. Keep entries policy-free: the
-# RULE-SET target applies DIRECT to every match.
+# 小米路由器（BE6500 Pro / BE3600 Pro）出口规则，全部直连。
+# 模板以 RULE-SET,mirouter,DIRECT 引用，条目里不写策略。
 
 payload:
   # ===== NTP =====

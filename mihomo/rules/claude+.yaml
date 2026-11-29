@@ -1,7 +1,7 @@
-# NAME: ClaudeSite
+# NAME: claude+
 # AUTHOR: yanjinbin
-# REPO: https://github.com/yanjinbin/dotfiles
-# UPDATED: 2026-11-25
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
 # DOMAIN: 8
 # DOMAIN-SUFFIX: 14
 # DOMAIN-KEYWORD: 4
@@ -9,6 +9,9 @@
 # IP-CIDR6: 1
 # IP-ASN: 5
 # TOTAL: 35
+#
+# Claude / Anthropic 全量域名与 IP 兜底。
+
 payload:
   # === Claude 域名族 ===
   # 一条 keyword 覆盖所有含 claude 的域名：claude.ai / claude.com / claude.dev /

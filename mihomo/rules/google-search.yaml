@@ -1,4 +1,13 @@
-# 只放搜索入口域名；Google 其他服务仍由后面的 GEOSITE,google 兜底。
+# NAME: google-search
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN: 7
+# DOMAIN-KEYWORD: 2
+# TOTAL: 9
+#
+# 搜索入口与搜索结果静态资源；Google 其他服务由 GEOSITE,google 兜底。
+
 payload:
   - DOMAIN,google.com
   - DOMAIN,google.com.hk

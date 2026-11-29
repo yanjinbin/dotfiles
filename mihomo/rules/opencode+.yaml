@@ -1,3 +1,12 @@
+# NAME: opencode+
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 1
+# TOTAL: 1
+#
+# OpenCode 官方域名。
+
 payload:
   # 核心域名
   - DOMAIN-SUFFIX,opencode.ai

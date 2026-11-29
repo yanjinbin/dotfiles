@@ -1,9 +1,13 @@
-# NAME: DoubaoPrivacy
-# AUTHOR: ChatGPT
-# DESCRIPTION: Block Doubao IME telemetry/logging while keeping cloud typing and voice input working
-# UPDATED: 2026-04-19
-# DOMAIN: 4
+# NAME: doubaoime-block
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN: 2
+# DOMAIN-SUFFIX: 2
 # TOTAL: 4
+#
+# 拦截豆包输入法遥测/日志，保留云端输入与语音功能。
+# 与 auto-reject 有重叠条目（zijieapi.com、dig.bdurl.net 等），保留本文件便于单独启用。
 
 payload:
   # TEA / AppLog 上报

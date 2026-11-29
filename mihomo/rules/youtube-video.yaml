@@ -1,12 +1,13 @@
-# NAME: YouTubeMedia
+# NAME: youtube-video
 # AUTHOR: yanjinbin
 # REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
-# UPDATED: 2026-11-27
+# UPDATED: 2026-11-29
 # DOMAIN-SUFFIX: 6
 # TOTAL: 6
 #
-# YouTube / Google 媒体与静态资源 CDN（含缩略图、图片）。放在 UDP/443 闸门之前，
-# 让浏览器先用 QUIC 拉图，避免首屏图片被 REJECT 后回退变慢。
+# YouTube / Google 媒体与静态资源 CDN（含缩略图、图片）。
+# 放在 UDP/443 闸门之前，让浏览器先用 QUIC 拉图，避免首屏图片被 REJECT 后回退变慢。
+
 payload:
   - DOMAIN-SUFFIX,youtube.com
   - DOMAIN-SUFFIX,youtu.be

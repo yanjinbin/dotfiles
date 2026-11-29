@@ -1,3 +1,14 @@
+# NAME: vowifi-country-rules
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 404
+# IP-CIDR: 1
+# TOTAL: 405
+#
+# 各国运营商 VoWiFi（ePDG）域名，按国家分段；
+# 段内注释括号里的数字是该段条目数。
+
 payload:
   # ============================================================
   # 🇺🇸 US - United States Wi-Fi Calling Rules (27)

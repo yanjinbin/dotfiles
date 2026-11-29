@@ -1,7 +1,13 @@
-# NAME: Tailscale
+# NAME: tailscale
 # AUTHOR: yanjinbin
-# REPO: https://github.com/yanjinbin/dotfiles
-# UPDATED: 2026-10-04
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 2
+# IP-CIDR: 1
+# TOTAL: 3
+#
+# Tailscale 虚拟网段与控制 / DERP 域名。
+# 模板现用 GEOSITE,tailscale,DIRECT，本文件仅作备用。
 
 payload:
   # === 虚拟网段 ===
@@ -14,13 +20,3 @@ payload:
   # DERP 及 API 备用域名
   - DOMAIN-SUFFIX,tailscale.io
 
-  # rule-providers:
-  # tailscale:
-  #   type: http
-  #   behavior: classical
-  #   url: "https://cdn.jsdelivr.net/gh/yanjinbin/dotfiles@latest/mihomo/rules/tailscale.yaml"
-  #   path: ./ruleset/Tailscale.yaml
-  #   interval: 2592000
-  # rules:
-  # # Tailscale 直连，放最前面
-  # - RULE-SET,tailscale,DIRECT

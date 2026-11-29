@@ -1,9 +1,11 @@
 # NAME: auto-proxy
 # AUTHOR: yanjinbin
 # REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
-# UPDATED: 2026-11-28
-# DOMAIN-SUFFIX: 31
-# TOTAL: 31
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 29
+# TOTAL: 29
+#
+# 需要走代理、又不属于某个特定服务的零散域名。
 
 payload:
   # figma 服务

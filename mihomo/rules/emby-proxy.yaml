@@ -1,9 +1,11 @@
-# NAME: emby-proxy 
-# AUTHOR: yanjinbin (custom)
-# UPDATED: 2026-05-05
-# DOMAIN-SUFFIX: 1
-# tips: emby服务器 需要代理列表
-# TOTAL: 1
+# NAME: emby-proxy
+# AUTHOR: yanjinbin
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN-SUFFIX: 5
+# TOTAL: 5
+#
+# micu Emby 需要代理的列表。
 
 payload:
   # micu emby 代理列表

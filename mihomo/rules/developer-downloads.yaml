@@ -1,9 +1,13 @@
 # NAME: developer-downloads
 # AUTHOR: yanjinbin
-# DESCRIPTION: Official sources for Go, Node.js, npm, pnpm, Yarn, Java/JDK,
-# Maven, Gradle, Kotlin, Rust/Cargo, GitLab, Bitbucket, and SourceForge.
-# GitHub uses the existing github rule provider and is not duplicated here.
-# Parent domains also cover their websites and services, not only downloads.
+# REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
+# UPDATED: 2026-11-29
+# DOMAIN: 1
+# DOMAIN-SUFFIX: 33
+# TOTAL: 34
+#
+# Go、Node.js/npm、Maven、Gradle、JDK、Kotlin、Rust 等官方下载源。
+# GitHub 由 GEOSITE,github 覆盖，此处不重复；父域名同时覆盖官网与服务。
 
 payload:
   # Go
