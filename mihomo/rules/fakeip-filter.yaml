@@ -1,8 +1,8 @@
 # NAME: fakeip-filter
 # AUTHOR: yanjinbin
 # REPO: https://github.com/yanjinbin/dotfiles/mihomo/rules
-# UPDATED: 2026-11-29
-# TOTAL: 31
+# UPDATED: 2026-12-02
+# TOTAL: 34
 #
 # fake-ip-filter 列表：这是 dns.fake-ip-filter 语法，不是 classical payload。
 # 不能作为 rule provider 使用。
@@ -40,6 +40,9 @@ payload:
   - 'turn.*.*.*'
   # 苹果推送与更新
   - '+.push.apple.com'
+  - '+.push-apple.com.akadns.net'
+  - '+.courier-push-apple.com.akadns.net'
+  - '+.apple.com.edgekey.net'
   - 'swscan.apple.com'
   - 'mesu.apple.com'
   # Windows 联网检测
