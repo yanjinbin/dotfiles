@@ -2,6 +2,15 @@
 #
 # sb6.sh - sing-box server bootstrap for Alpine and Debian/Ubuntu VPS hosts.
 #
+# Installs sing-box and six inbounds:
+#
+#   60001/tcp  VLESS + REALITY (XTLS-Vision)
+#   60002/udp  Hysteria2
+#   60003/udp  TUIC v5
+#   60004/tcp  Snell v5
+#   60005/tcp  Snell v6
+#   60006/tcp  AnyTLS
+#
 # Usage:
 #   # install, or re-run to upgrade and keep the saved credentials
 #   curl -fsSL <raw URL> -o sb6.sh && sudo SNI=www.example.com sh sb6.sh
@@ -13,16 +22,29 @@
 #   SNI                REALITY camouflage host; also the certificate name for
 #                      AnyTLS, Hysteria2 and TUIC (default www.tencentcloud.com)
 #   REALITY_DEST_PORT  port REALITY forwards the handshake to on $SNI (default 443)
-#   SING_BOX_HOME      state directory (default /root/sing-box)
-#   SING_BOX_VERSION   pin a release such as 1.14.7 instead of the latest
+#   SING_BOX_VERSION   pin a release such as 1.14.7 instead of resolving latest
 #   SING_BOX_MIRROR    prefix for the release URL when github.com is blocked,
 #                      e.g. https://ghproxy.net/
 #   SING_BOX_URL       direct tar.gz URL; skips version resolution
+#   SING_BOX_HOME      state directory (default /root/sing-box)
 #
-# The SNI host must answer with TLS 1.3 and HTTP/2, and this server must be able
-# to resolve it. AnyTLS, Hysteria2 and TUIC use a self-signed certificate, so
-# their clients skip verification. State lives in $SING_BOX_HOME: binary,
-# config.json, the REALITY public key, logs and pid files.
+# When github.com is unreachable, pin and/or mirror, or hand over the archive:
+#
+#   sudo SING_BOX_VERSION=1.14.7 SING_BOX_MIRROR=https://ghproxy.net/ sh sb6.sh
+#   sudo SING_BOX_URL=https://host/sing-box-1.14.7-linux-amd64-musl.tar.gz sh sb6.sh
+#
+# Behaviour:
+#   * REALITY needs $SNI to resolve on this server and to answer with TLS 1.3 and
+#     HTTP/2. AnyTLS, Hysteria2 and TUIC share one self-signed certificate, so
+#     their clients skip verification; SNI only shapes their ClientHello.
+#   * Re-running keeps the UUID, REALITY key pair, Hysteria2 password and Snell
+#     PSK, and generates only a missing AnyTLS password. Changing SNI or a
+#     credential invalidates the affected client links.
+#   * Root is required for every mode: the configuration is mode 0600 under
+#     $SING_BOX_HOME, which also holds the binary, REALITY public key, logs and
+#     pid files.
+#   * The script does not verify the authenticity of a mirror or SING_BOX_URL
+#     archive; it runs the binary as root.
 #
 # Vendored from https://github.com/ska196/sing-box/blob/main/sb6.sh
 # Upstream commit ce35af653043a99512d03ca77bf591b38db398c8 (2026-12-02).
@@ -34,8 +56,9 @@
 #     camouflage target can be chosen per host instead of editing the file.
 #   * The REALITY handshake port follows REALITY_DEST_PORT; upstream wrote a
 #     fixed 443 that disagreed with its own destination check.
-#   * Both values are validated before any configuration or certificate is
-#     written.
+#   * SNI is validated before any configuration or certificate is written.
+#   * Version resolution falls back to the GitHub API, and downloads can be
+#     pinned, mirrored or passed as a direct URL for blocked networks.
 
 set -eu
 
@@ -145,10 +168,11 @@ the state directory; an install rewrites them.
 Prefers IPv6 for DNS resolution, outbound domains and client links, with IPv4 fallback.
 Clients must have IPv6 connectivity to use the generated IPv6 server address.
 
-Always installs the latest stable sing-box release; re-running upgrades it.
-REALITY, AnyTLS, Hysteria2 and TUIC share one SNI, taken from $SNI. REALITY
-forwards the handshake to $SNI:$REALITY_DEST_PORT, so that host must answer with
-TLS 1.3 and HTTP/2. Set it for this host instead of editing the file:
+Installs the latest stable sing-box release unless SING_BOX_VERSION pins one;
+re-running upgrades it. REALITY, AnyTLS, Hysteria2 and TUIC share one SNI, taken
+from $SNI. REALITY forwards the handshake to $SNI:$REALITY_DEST_PORT, so that
+host must answer with TLS 1.3 and HTTP/2. Set it for this host instead of
+editing the file:
 
   sudo SNI=www.example.com sh sb6.sh
 

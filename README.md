@@ -129,27 +129,56 @@ iTerm2 偏好单独导入，执行前先退出 iTerm2，详见 [iTerm2 恢复说
 
 ## VPS · sing-box 一键脚本
 
-[`scripts/sb6.sh`](scripts/sb6.sh) 是适配好的 sing-box 服务端引导脚本，上游来源和本地改动写在文件头。它安装并启动六个入口（VLESS + REALITY、AnyTLS、Hysteria2、TUIC v5、Snell v5/v6），自动生成凭据，按 systemd / OpenRC / 后台进程三种方式拉起服务，并写出客户端配置。
+[`scripts/sb6.sh`](scripts/sb6.sh) 是适配好的 sing-box 服务端引导脚本，上游来源和本地改动写在文件头。它安装并启动六个入口，自动生成凭据，按 systemd / OpenRC / 后台进程三种方式拉起服务，并写出 Clash、sing-box 和 Egern 客户端配置。
 
-与上游的关键差异：新增 **AnyTLS** 入口（60006/tcp），其余五个入口和凭据体系保持上游行为。AnyTLS 需要 sing-box 1.12+，脚本始终安装最新稳定版。
+| 入口 | 端口 | 认证 |
+| --- | --- | --- |
+| VLESS + REALITY (XTLS-Vision) | 60001/tcp | UUID + REALITY 公钥/short id |
+| Hysteria2 | 60002/udp | 密码 |
+| TUIC v5 | 60003/udp | UUID + 密码 |
+| Snell v5 | 60004/tcp | PSK |
+| Snell v6 | 60005/tcp | PSK |
+| AnyTLS | 60006/tcp | 密码 |
+
+要求 Alpine 或 Debian/Ubuntu，所有模式都用 root 执行；AnyTLS 需要 sing-box 1.12+，脚本默认安装最新稳定版。防火墙和安全组需要放行 60001–60006。
 
 ```sh
-# 安装，或重跑以升级；SNI 指定 REALITY 伪装目标，也是自签证书名
-curl -fsSL https://raw.githubusercontent.com/yanjinbin/dotfiles/main/scripts/sb6.sh -o sb6.sh \
-  && sudo SNI=www.example.com sh sb6.sh
+URL=https://raw.githubusercontent.com/yanjinbin/dotfiles/main/scripts/sb6.sh
 
-sudo sh sb6.sh --show           # 打印分享链接
+# 默认 SNI（www.tencentcloud.com）
+curl -fsSL "$URL" -o sb6.sh && sudo sh sb6.sh
+
+# 指定 SNI：REALITY 伪装目标，同时作为 AnyTLS/hy2/TUIC 的自签证书名
+curl -fsSL "$URL" -o sb6.sh && sudo SNI=www.microsoft.com sh sb6.sh
+
+# GitHub 不可达时：固定版本 + 镜像前缀
+curl -fsSL "$URL" -o sb6.sh \
+  && sudo SNI=www.microsoft.com SING_BOX_VERSION=1.14.7 SING_BOX_MIRROR=https://ghproxy.net/ sh sb6.sh
+
+# 维护命令
+sudo sh sb6.sh --show           # 打印六个入口的分享链接
 sudo sh sb6.sh --client-config  # 重新导出 Clash / sing-box / Egern 配置
 sudo sh sb6.sh --uninstall      # 停止并清理本脚本创建的内容
 ```
 
-- `SNI` 同时是 REALITY 的 `server_name`/handshake 目标，以及 AnyTLS / Hysteria2 / TUIC 的自签证书名。REALITY 要求目标站支持 TLS 1.3 + HTTP/2 且 VPS 能解析；`REALITY_DEST_PORT` 默认 443。
-- 重跑保留 UUID、REALITY keypair、short id、Hysteria2 密码和 Snell PSK，只重写 SNI、证书和配置；AnyTLS 密码缺失时才新生成。`SNI` 一变，客户端必须重新导入。
-- 客户端：sing-box 1.12+、mihomo 和 Egern 都支持 AnyTLS；生成配置里 AnyTLS 用自签证书，客户端跳过证书校验。
-- 报 `could not resolve the latest sing-box release` 通常是 VPS 访问不了 github.com：加 `SING_BOX_VERSION=1.14.7 SING_BOX_MIRROR=https://ghproxy.net/` 走镜像，或用 `SING_BOX_URL=<tar.gz 直链>`；也可以先把二进制放到 `/root/sing-box/sing-box` 再重跑，解析失败时会保留它。镜像会代理二进制，注意来源可信。
-- 状态目录默认 `/root/sing-box`（二进制、`conf/config.json`、REALITY 公钥、日志、pid），可用 `SING_BOX_HOME` 覆盖。
-- 仅支持 Alpine 和 Debian/Ubuntu；四个模式都要读 `/root/sing-box` 下的配置，统一切到 root 执行。
-- 脚本沿用上游行为，上游仓库没有 LICENSE；该文件只用于个人自建代理，不在本仓库重新授权。
+环境变量：
+
+| 变量 | 默认 | 作用 |
+| --- | --- | --- |
+| `SNI` | `www.tencentcloud.com` | REALITY 的 `server_name`/handshake 目标，以及 AnyTLS/hy2/TUIC 自签证书名 |
+| `REALITY_DEST_PORT` | `443` | REALITY 回源端口 |
+| `SING_BOX_VERSION` | 最新稳定版 | 固定安装版本，如 `1.14.7` |
+| `SING_BOX_MIRROR` | 空 | GitHub 下载前缀，如 `https://ghproxy.net/` |
+| `SING_BOX_URL` | 空 | 直接指定 tar.gz 地址，跳过版本解析 |
+| `SING_BOX_HOME` | `/root/sing-box` | 状态目录：二进制、`conf/config.json`、证书、REALITY 公钥、日志、pid |
+
+行为说明：
+
+- REALITY 要求 `SNI` 对应站点支持 TLS 1.3 + HTTP/2，且 VPS 能解析它；AnyTLS/hy2/TUIC 只用自签证书，客户端跳过校验，`SNI` 仅影响 ClientHello。
+- 重跑保留 UUID、REALITY keypair、short id、Hysteria2 密码和 Snell PSK，只补缺失的 AnyTLS 密码；`SNI` 或凭据一变，受影响客户端必须重新导入。
+- 报 `could not resolve the latest sing-box release` 通常是 VPS 访问不了 github.com：用上面的固定版本/镜像，或 `SING_BOX_URL=<tar.gz>`；也可以先把二进制放到 `/root/sing-box/sing-box` 再重跑，解析失败时会保留它。
+- 脚本不校验镜像或 `SING_BOX_URL` 归档的完整性，二进制以 root 运行；不信任镜像时请自行下载后放置。
+- 沿用上游行为，上游仓库没有 LICENSE；该文件只用于个人自建代理，不在本仓库重新授权。
 
 ## 仓库结构
 
