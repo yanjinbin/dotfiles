@@ -27,6 +27,10 @@ status_line = ["current-dir"]
 seen = 4
 [mcp_servers.node_repl.env]
 LOCAL_PATH = "/private/runtime"
+[mcp_servers.browse]
+command = "/private/bin/browse"
+[model_providers.magpie]
+experimental_bearer_token = "private"
 [plugins.example]
 enabled = true
 [hooks.state."private-hook"]

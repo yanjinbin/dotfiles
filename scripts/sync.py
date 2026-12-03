@@ -19,6 +19,8 @@ PRIVATE_TABLES = (
     "marketplaces.openai-bundled", "marketplaces.openai-primary-runtime",
     'marketplaces."openai-bundled"', 'marketplaces."openai-primary-runtime"',
     "tui.model_availability_nux",
+    "model_providers.magpie",
+    "mcp_servers.browse",
 )
 
 
