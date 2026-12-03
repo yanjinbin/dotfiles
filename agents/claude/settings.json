@@ -3,6 +3,11 @@
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
     "CLAUDE_CODE_SHELL": "/bin/zsh"
   },
+  "permissions": {
+    "allow": [
+      "Bash(gh pr create:*)"
+    ]
+  },
   "model": "opus",
   "hooks": {
     "SessionStart": [
@@ -27,7 +32,8 @@
     "diagram-design@diagram-design": true,
     "mattpocock-skills@claude-plugins-official": true,
     "modern-web-guidance@claude-plugins-official": true,
-    "modern-web-guidance@googlechrome": true
+    "modern-web-guidance@googlechrome": true,
+    "android-cli@android-cli-plugin": true
   },
   "extraKnownMarketplaces": {
     "diagram-design": {
@@ -46,6 +52,12 @@
       "source": {
         "source": "github",
         "repo": "GoogleChrome/modern-web-guidance"
+      }
+    },
+    "android-cli-plugin": {
+      "source": {
+        "source": "github",
+        "repo": "android/android-cli-plugin"
       }
     }
   },
