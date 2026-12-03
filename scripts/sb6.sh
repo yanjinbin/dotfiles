@@ -14,6 +14,10 @@
 #                      AnyTLS, Hysteria2 and TUIC (default www.tencentcloud.com)
 #   REALITY_DEST_PORT  port REALITY forwards the handshake to on $SNI (default 443)
 #   SING_BOX_HOME      state directory (default /root/sing-box)
+#   SING_BOX_VERSION   pin a release such as 1.14.7 instead of the latest
+#   SING_BOX_MIRROR    prefix for the release URL when github.com is blocked,
+#                      e.g. https://ghproxy.net/
+#   SING_BOX_URL       direct tar.gz URL; skips version resolution
 #
 # The SNI host must answer with TLS 1.3 and HTTP/2, and this server must be able
 # to resolve it. AnyTLS, Hysteria2 and TUIC use a self-signed certificate, so
@@ -35,7 +39,12 @@
 
 set -eu
 
-SING_BOX_VERSION=""
+SING_BOX_VERSION="${SING_BOX_VERSION:-}"
+# Optional prefix applied to the GitHub release URL, for hosts that cannot reach
+# github.com directly (for example https://ghproxy.net/).
+SING_BOX_MIRROR="${SING_BOX_MIRROR:-}"
+# Optional direct URL to a sing-box tar.gz; skips version resolution entirely.
+SING_BOX_URL="${SING_BOX_URL:-}"
 SERVICE_NAME=sing-box
 
 VLESS_PORT=60001
@@ -124,6 +133,10 @@ Environment:
   SNI                 REALITY camouflage host; also the certificate name for
                       AnyTLS, Hysteria2 and TUIC (default www.tencentcloud.com)
   REALITY_DEST_PORT   port REALITY forwards the handshake to on $SNI (default 443)
+  SING_BOX_VERSION    pin a release such as 1.14.7 instead of the latest
+  SING_BOX_MIRROR     prefix for the release URL when github.com is blocked,
+                      e.g. https://ghproxy.net/
+  SING_BOX_URL        direct tar.gz URL; skips version resolution
 
 Client configs send China and LAN traffic direct and everything else through
 the proxy, with 223.5.5.5 as DNS. They contain credentials and are written to
@@ -278,11 +291,57 @@ detect_arch() {
   esac
 }
 
+# Mirrors accept a full GitHub URL after the prefix, e.g.
+# https://ghproxy.net/https://github.com/.../sing-box-1.14.7-linux-amd64.tar.gz
+release_url() {
+  if [ -n "$SING_BOX_MIRROR" ]; then
+    printf '%s%s' "${SING_BOX_MIRROR%/}/" "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
+# Downloads one archive, verifies that its binary runs, and installs it. Any
+# platform-specific detail lives in the caller; this only cares that a runnable
+# sing-box ends up at $BIN_PATH.
+install_tarball() {
+  tarball_url=$1
+  label=$2
+  tmp=$(mktemp -d "$BASE_DIR/dl.XXXXXX") || return 1
+  log "downloading sing-box ($label)"
+  if ! curl -fsSL --retry 3 --connect-timeout 15 -o "$tmp/sb.tar.gz" "$tarball_url" 2>/dev/null; then
+    warn "download failed: $tarball_url"
+    rm -rf "$tmp"
+    return 1
+  fi
+  if ! tar -xzf "$tmp/sb.tar.gz" -C "$tmp" 2>/dev/null; then
+    warn "could not extract the $label archive"
+    rm -rf "$tmp"
+    return 1
+  fi
+  candidate=$(find "$tmp" -type f -name sing-box | head -n 1)
+  if [ -z "$candidate" ]; then
+    warn "no sing-box binary in the $label archive"
+    rm -rf "$tmp"
+    return 1
+  fi
+  chmod +x "$candidate"
+  if ! runerr=$("$candidate" version 2>&1 >/dev/null); then
+    warn "$label binary does not run on this system: $runerr"
+    rm -rf "$tmp"
+    return 1
+  fi
+  installed=$("$candidate" version 2>/dev/null | awk '/^sing-box version/{print $3}')
+  install -m 0755 "$candidate" "$BIN_PATH"
+  rm -rf "$tmp"
+  ok "installed $BIN_PATH (${installed:-unknown}, $label)"
+  return 0
+}
+
 fetch_binary() {
   ARCH=$(detect_arch)
   BASE="https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}"
   install -d -m 0755 "$BASE_DIR"
-  TMP=$(mktemp -d "$BASE_DIR/dl.XXXXXX")
 
   if [ "$DISTRO_FAMILY" = alpine ]; then
     CANDIDATES="$ARCH-musl $ARCH"
@@ -291,37 +350,42 @@ fetch_binary() {
   fi
 
   for variant in $CANDIDATES; do
-    URL="$BASE/sing-box-${SING_BOX_VERSION}-linux-${variant}.tar.gz"
-    log "downloading sing-box $SING_BOX_VERSION ($variant)"
-    if ! curl -fsSL --retry 3 --connect-timeout 15 -o "$TMP/sb.tar.gz" "$URL" 2>/dev/null; then
-      warn "no release asset for $variant"
-      continue
-    fi
-    if ! tar -xzf "$TMP/sb.tar.gz" -C "$TMP" 2>/dev/null; then
-      warn "could not extract $variant archive"
-      continue
-    fi
-    CANDIDATE=$(find "$TMP" -type f -name sing-box | head -n 1)
-    [ -n "$CANDIDATE" ] || { warn "no binary in $variant archive"; continue; }
-    chmod +x "$CANDIDATE"
-    if RUNERR=$("$CANDIDATE" version 2>&1 >/dev/null); then
-      install -m 0755 "$CANDIDATE" "$BIN_PATH"
-      rm -rf "$TMP"
-      ok "installed $BIN_PATH ($variant)"
+    URL=$(release_url "$BASE/sing-box-${SING_BOX_VERSION}-linux-${variant}.tar.gz")
+    if install_tarball "$URL" "$variant"; then
       return 0
     fi
-    warn "$variant binary does not run on this system: $RUNERR"
   done
 
-  rm -rf "$TMP"
   die "could not obtain a working sing-box binary for $ARCH"
 }
 
 resolve_version() {
+  case "$SING_BOX_VERSION" in
+    '') ;;
+    v*) SING_BOX_VERSION=${SING_BOX_VERSION#v} ;;
+  esac
+  if [ -n "$SING_BOX_VERSION" ]; then
+    case "$SING_BOX_VERSION" in
+      *[!0-9.]*) die "SING_BOX_VERSION must look like 1.14.7 or v1.14.7 (got: '$SING_BOX_VERSION')" ;;
+    esac
+    log "using pinned sing-box $SING_BOX_VERSION"
+    return 0
+  fi
+
   log "resolving latest sing-box release"
+  # The redirect from /releases/latest is the cheapest lookup; the API is the
+  # fallback for networks or edges that drop the HEAD request.
   LATEST_URL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' --retry 3 --connect-timeout 15 \
     https://github.com/SagerNet/sing-box/releases/latest 2>/dev/null) || LATEST_URL=""
   SING_BOX_VERSION=${LATEST_URL##*/v}
+  case "$SING_BOX_VERSION" in
+    ''|*[!0-9.]*)
+      LATEST_JSON=$(curl -fsSL --retry 3 --connect-timeout 15 \
+        https://api.github.com/repos/SagerNet/sing-box/releases/latest 2>/dev/null) || LATEST_JSON=""
+      SING_BOX_VERSION=$(printf '%s' "$LATEST_JSON" |
+        sed -n 's/.*"tag_name": *"v\{0,1\}\([0-9][0-9.]*\)".*/\1/p' | head -n 1)
+      ;;
+  esac
   case "$SING_BOX_VERSION" in
     ''|*[!0-9.]*) SING_BOX_VERSION=""; return 1 ;;
   esac
@@ -329,10 +393,20 @@ resolve_version() {
 }
 
 ensure_binary() {
-  if ! resolve_version; then
-    [ -x "$BIN_PATH" ] || die "could not resolve the latest sing-box release"
-    warn "could not resolve the latest sing-box release; keeping the installed binary"
+  install -d -m 0755 "$BASE_DIR"
+
+  if [ -n "$SING_BOX_URL" ]; then
+    install_tarball "$SING_BOX_URL" "SING_BOX_URL" ||
+      die "could not install sing-box from SING_BOX_URL: $SING_BOX_URL"
     return 0
+  fi
+
+  if ! resolve_version; then
+    if [ -x "$BIN_PATH" ]; then
+      warn "could not resolve the latest sing-box release; keeping the installed binary"
+      return 0
+    fi
+    die "could not resolve the latest sing-box release (GitHub unreachable?). Pin SING_BOX_VERSION=1.14.7, or set SING_BOX_MIRROR=<prefix> / SING_BOX_URL=<tarball>"
   fi
   if [ -x "$BIN_PATH" ]; then
     CURRENT=$("$BIN_PATH" version 2>/dev/null | awk '/^sing-box version/{print $3}') || CURRENT=""

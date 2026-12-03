@@ -146,6 +146,7 @@ sudo sh sb6.sh --uninstall      # 停止并清理本脚本创建的内容
 - `SNI` 同时是 REALITY 的 `server_name`/handshake 目标，以及 AnyTLS / Hysteria2 / TUIC 的自签证书名。REALITY 要求目标站支持 TLS 1.3 + HTTP/2 且 VPS 能解析；`REALITY_DEST_PORT` 默认 443。
 - 重跑保留 UUID、REALITY keypair、short id、Hysteria2 密码和 Snell PSK，只重写 SNI、证书和配置；AnyTLS 密码缺失时才新生成。`SNI` 一变，客户端必须重新导入。
 - 客户端：sing-box 1.12+、mihomo 和 Egern 都支持 AnyTLS；生成配置里 AnyTLS 用自签证书，客户端跳过证书校验。
+- 报 `could not resolve the latest sing-box release` 通常是 VPS 访问不了 github.com：加 `SING_BOX_VERSION=1.14.7 SING_BOX_MIRROR=https://ghproxy.net/` 走镜像，或用 `SING_BOX_URL=<tar.gz 直链>`；也可以先把二进制放到 `/root/sing-box/sing-box` 再重跑，解析失败时会保留它。镜像会代理二进制，注意来源可信。
 - 状态目录默认 `/root/sing-box`（二进制、`conf/config.json`、REALITY 公钥、日志、pid），可用 `SING_BOX_HOME` 覆盖。
 - 仅支持 Alpine 和 Debian/Ubuntu；四个模式都要读 `/root/sing-box` 下的配置，统一切到 root 执行。
 - 脚本沿用上游行为，上游仓库没有 LICENSE；该文件只用于个人自建代理，不在本仓库重新授权。
