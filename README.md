@@ -129,12 +129,12 @@ iTerm2 偏好单独导入，执行前先退出 iTerm2，详见 [iTerm2 恢复说
 
 ## VPS · sing-box 一键脚本
 
-[`scripts/sb6.sh`](scripts/sb6.sh) 是适配好的 sing-box 服务端引导脚本，上游来源和本地改动写在文件头。它安装并启动五个入口（AnyTLS、Hysteria2、TUIC v5、Snell v5/v6），自动生成凭据，按 systemd / OpenRC / 后台进程三种方式拉起服务，并写出客户端配置。
+[`scripts/sb6.sh`](scripts/sb6.sh) 是适配好的 sing-box 服务端引导脚本，上游来源和本地改动写在文件头。它安装并启动六个入口（VLESS + REALITY、AnyTLS、Hysteria2、TUIC v5、Snell v5/v6），自动生成凭据，按 systemd / OpenRC / 后台进程三种方式拉起服务，并写出客户端配置。
 
-与上游的关键差异：上游的 VLESS + REALITY 入口已替换为 **AnyTLS**（同为 60001/tcp），避免 REALITY 的握手特征；REALITY keypair、short id 和回源探测全部移除。AnyTLS 需要 sing-box 1.12+，脚本始终安装最新稳定版。
+与上游的关键差异：新增 **AnyTLS** 入口（60006/tcp），其余五个入口和凭据体系保持上游行为。AnyTLS 需要 sing-box 1.12+，脚本始终安装最新稳定版。
 
 ```sh
-# 安装，或重跑以升级；SNI 指定 TLS 伪装域名
+# 安装，或重跑以升级；SNI 指定 REALITY 伪装目标，也是自签证书名
 curl -fsSL https://raw.githubusercontent.com/yanjinbin/dotfiles/main/scripts/sb6.sh -o sb6.sh \
   && sudo SNI=www.example.com sh sb6.sh
 
@@ -143,10 +143,10 @@ sudo sh sb6.sh --client-config  # 重新导出 Clash / sing-box / Egern 配置
 sudo sh sb6.sh --uninstall      # 停止并清理本脚本创建的内容
 ```
 
-- `SNI` 同时是 AnyTLS / Hysteria2 / TUIC 的 TLS `server_name` 和自签证书名，只影响 ClientHello 伪装，不要求域名真实存在或可解析。
-- 重跑保留 TUIC UUID、Hysteria2 密码和 Snell PSK，只重写 SNI、证书和配置；AnyTLS 密码缺失时才新生成。`SNI` 一变，客户端必须重新导入。
+- `SNI` 同时是 REALITY 的 `server_name`/handshake 目标，以及 AnyTLS / Hysteria2 / TUIC 的自签证书名。REALITY 要求目标站支持 TLS 1.3 + HTTP/2 且 VPS 能解析；`REALITY_DEST_PORT` 默认 443。
+- 重跑保留 UUID、REALITY keypair、short id、Hysteria2 密码和 Snell PSK，只重写 SNI、证书和配置；AnyTLS 密码缺失时才新生成。`SNI` 一变，客户端必须重新导入。
 - 客户端：sing-box 1.12+、mihomo 和 Egern 都支持 AnyTLS；生成配置里 AnyTLS 用自签证书，客户端跳过证书校验。
-- 状态目录默认 `/root/sing-box`（二进制、`conf/config.json`、证书、日志、pid），可用 `SING_BOX_HOME` 覆盖。
+- 状态目录默认 `/root/sing-box`（二进制、`conf/config.json`、REALITY 公钥、日志、pid），可用 `SING_BOX_HOME` 覆盖。
 - 仅支持 Alpine 和 Debian/Ubuntu；四个模式都要读 `/root/sing-box` 下的配置，统一切到 root 执行。
 - 脚本沿用上游行为，上游仓库没有 LICENSE；该文件只用于个人自建代理，不在本仓库重新授权。
 
