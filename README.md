@@ -9,6 +9,7 @@
 - [Uninstall · 卸载与恢复](#uninstall--卸载与恢复)
 - [快速开始（手动安装）](#快速开始)
 - [日常维护](#日常维护)
+- [VPS · sing-box 一键脚本](#vps--sing-box-一键脚本)
 - [仓库结构](#仓库结构)
 - [文档导航](#文档导航)
 - [管理边界](#管理边界)
@@ -125,6 +126,26 @@ iTerm2 偏好单独导入，执行前先退出 iTerm2，详见 [iTerm2 恢复说
 | 恢复 Herdr 插件 | [可复制的恢复 prompt](docs/herdr-restore-prompt.md) |
 
 应用升级若用原子写入替换了软链接，`--check` 会检出；先把新设置合并回仓库，再重新建立链接。配置通过链接修改后，可用 `git diff` 检查待提交内容。
+
+## VPS · sing-box 一键脚本
+
+[`scripts/sb6.sh`](scripts/sb6.sh) 是适配好的 sing-box 服务端引导脚本，上游来源和本地改动写在文件头。它安装并启动五个入口（VLESS + REALITY、Hysteria2、TUIC v5、Snell v5/v6），自动生成凭据，按 systemd / OpenRC / 后台进程三种方式拉起服务，并写出客户端配置。
+
+```sh
+# 安装，或重跑以升级；SNI 指定 REALITY 的伪装目标
+curl -fsSL https://raw.githubusercontent.com/yanjinbin/dotfiles/main/scripts/sb6.sh -o sb6.sh \
+  && sudo SNI=www.example.com sh sb6.sh
+
+sudo sh sb6.sh --show           # 打印分享链接
+sudo sh sb6.sh --client-config  # 重新导出 Clash / sing-box / Egern 配置
+sudo sh sb6.sh --uninstall      # 停止并清理本脚本创建的内容
+```
+
+- `SNI` 同时是 REALITY 的 `server_name`/handshake 目标和 hy2/TUIC 的自签证书名，目标站必须支持 TLS 1.3 + HTTP/2，且 VPS 能解析它；`REALITY_DEST_PORT` 默认 443，仅在该站点的回源端口不是 443 时才需要设置。
+- 重跑保留 UUID、REALITY keypair、short id 和密码，只重写 SNI、证书和配置；`SNI` 一变，客户端必须重新导入。
+- 状态目录默认 `/root/sing-box`（二进制、`conf/config.json`、REALITY 公钥、日志、pid），可用 `SING_BOX_HOME` 覆盖。
+- 仅支持 Alpine 和 Debian/Ubuntu；四个模式都要读 `/root/sing-box` 下的配置，统一切到 root 执行。
+- 脚本沿用上游行为，上游仓库没有 LICENSE；该文件只用于个人自建代理，不在本仓库重新授权。
 
 ## 仓库结构
 

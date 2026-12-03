@@ -1,5 +1,25 @@
 #!/bin/sh
 #
+# sb6.sh - sing-box server bootstrap for Alpine and Debian/Ubuntu VPS hosts.
+#
+# Usage:
+#   # install, or re-run to upgrade and keep the saved credentials
+#   curl -fsSL <raw URL> -o sb6.sh && sudo SNI=www.example.com sh sb6.sh
+#   sudo sh sb6.sh --show           # print the share links
+#   sudo sh sb6.sh --client-config  # rewrite Clash, sing-box and Egern configs
+#   sudo sh sb6.sh --uninstall      # stop and remove what this script created
+#
+# Environment:
+#   SNI                REALITY camouflage host and the certificate name for
+#                      Hysteria2 and TUIC (default www.tencentcloud.com)
+#   REALITY_DEST_PORT  port REALITY forwards the handshake to on $SNI (default 443)
+#   SING_BOX_HOME      state directory (default /root/sing-box)
+#
+# The SNI host must answer with TLS 1.3 and HTTP/2, and this server must be able
+# to resolve it. Hysteria2 and TUIC use a self-signed certificate, so their
+# clients skip verification. State lives in $SING_BOX_HOME: binary, config.json,
+# the REALITY public key, logs and pid files.
+#
 # Vendored from https://github.com/ska196/sing-box/blob/main/sb6.sh
 # Upstream commit ce35af653043a99512d03ca77bf591b38db398c8 (2026-12-02).
 #
