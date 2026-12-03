@@ -133,7 +133,7 @@ iTerm2 偏好单独导入，执行前先退出 iTerm2，详见 [iTerm2 恢复说
 ├── README.md
 ├── AGENTS.md
 ├── symlinks.json
-├── scripts/sync.py
+├── scripts/             # Sync, icon refresh, sing-box VPS bootstrap
 ├── .zshrc
 ├── .p10k.zsh
 ├── .oh-my-zsh/           # Shell plugins
