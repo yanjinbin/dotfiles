@@ -1,18 +1,54 @@
 {
-  "theme_light": "light-cirrus",
+  "theme_light": "light-arctic",
   "copy_on_select": true,
   "link_target": "Browser",
-  "font_size": 16,
-  "ui_font_size": 13,
+  "font_size": 14,
   "padding_x": 0,
   "padding_y": 0,
-  "agent_command": "tern acp codex",
-  "status_bar": true,
+  "agent_command": "tern acp claude",
+  "widgets": [
+    {
+      "id": "cwd",
+      "style": "path"
+    },
+    {
+      "id": "git"
+    },
+    {
+      "id": "run"
+    },
+    {
+      "id": "spacer"
+    },
+    {
+      "id": "lines"
+    },
+    {
+      "id": "size"
+    },
+    {
+      "id": "status"
+    },
+    {
+      "id": "network"
+    },
+    {
+      "id": "clock"
+    },
+    {
+      "id": "gpu"
+    },
+    {
+      "id": "usage:openai-codex"
+    }
+  ],
+  "widget_look": "divided",
   "tmux_status": false,
   "material": "Solid",
   "opacity": 25,
   "start_folder": "~/WebstormProjects/codebase/",
   "agent_placement": "new_tab",
+  "tray_icon": false,
   "files": {
     "wrap_code": true,
     "auto_save": "on_focus_change",
@@ -20,9 +56,8 @@
   },
   "file_tree": {
     "open": true,
-    "width": 342,
+    "width": 299,
     "ignored": false,
-    "compact": false,
     "preview_click": true
   },
   "git": {
@@ -35,6 +70,7 @@
     "diff_split": true
   },
   "notebook": {
+    "autosave_secs": 300,
     "line_numbers": true,
     "wrap_code": true,
     "complete_while_typing": true
