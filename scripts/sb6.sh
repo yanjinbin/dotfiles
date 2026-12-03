@@ -2,6 +2,12 @@
 #
 # sb6.sh - sing-box server bootstrap for Alpine and Debian/Ubuntu VPS hosts.
 #
+# Fork of https://github.com/ska196/sing-box/blob/main/sb6.sh (upstream commit
+# ce35af653043a99512d03ca77bf591b38db398c8) that replaces the upstream
+# VLESS + REALITY inbound with AnyTLS and makes the TLS server name
+# configurable. AnyTLS is supported since sing-box 1.12.0, and this script
+# always installs the latest stable release.
+#
 # Usage:
 #   # install, or re-run to upgrade and keep the saved credentials
 #   curl -fsSL <raw URL> -o sb6.sh && sudo SNI=www.example.com sh sb6.sh
@@ -10,47 +16,40 @@
 #   sudo sh sb6.sh --uninstall      # stop and remove what this script created
 #
 # Environment:
-#   SNI                REALITY camouflage host and the certificate name for
-#                      Hysteria2 and TUIC (default www.tencentcloud.com)
-#   REALITY_DEST_PORT  port REALITY forwards the handshake to on $SNI (default 443)
-#   SING_BOX_HOME      state directory (default /root/sing-box)
+#   SNI            TLS server name for AnyTLS, Hysteria2 and TUIC, and the
+#                  subject of the self-signed certificate (default
+#                  www.tencentcloud.com)
+#   SING_BOX_HOME  state directory (default /root/sing-box)
 #
-# The SNI host must answer with TLS 1.3 and HTTP/2, and this server must be able
-# to resolve it. Hysteria2 and TUIC use a self-signed certificate, so their
-# clients skip verification. State lives in $SING_BOX_HOME: binary, config.json,
-# the REALITY public key, logs and pid files.
+# AnyTLS, Hysteria2 and TUIC terminate TLS with one self-signed certificate, so
+# clients skip verification and SNI only shapes the ClientHello. State lives in
+# $SING_BOX_HOME: binary, config.json, certificate, logs and pid files.
 #
-# Vendored from https://github.com/ska196/sing-box/blob/main/sb6.sh
-# Upstream commit ce35af653043a99512d03ca77bf591b38db398c8 (2026-12-02).
-#
-# Local changes:
-#   * SNI and REALITY_DEST_PORT come from the environment, so the REALITY
-#     camouflage target can be chosen per host instead of editing the file.
-#   * The REALITY handshake port follows REALITY_DEST_PORT; upstream wrote a
-#     fixed 443 that disagreed with its own destination check.
-#   * Both values are validated before any configuration or certificate is
-#     written.
+# Local changes from upstream:
+#   * VLESS + REALITY is replaced by AnyTLS on the same 60001/tcp port. The
+#     REALITY key pairing, short ID and destination probe are gone.
+#   * SNI comes from the environment instead of a hard-coded host, and is
+#     validated before any certificate is written.
+#   * Upgrades keep the Hysteria2, TUIC and Snell credentials; only the AnyTLS
+#     password is generated when it is missing.
 
 set -eu
 
 SING_BOX_VERSION=""
 SERVICE_NAME=sing-box
 
-VLESS_PORT=60001
+ANYTLS_PORT=60001
 HY2_PORT=60002
 TUIC_PORT=60003
 SNELL_PORT=60004
 SNELL_V6_PORT=60005
 
-VLESS_UUID=""
-REALITY_PRIVATE=""
-REALITY_PUBLIC=""
-REALITY_SHORT_ID=""
+TUIC_UUID=""
 HY2_PASSWORD=""
 SNELL_PSK=""
+ANYTLS_PASSWORD=""
 
 SNI="${SNI:-www.tencentcloud.com}"
-REALITY_DEST_PORT="${REALITY_DEST_PORT:-443}"
 
 BASE_DIR="${SING_BOX_HOME:-/root/sing-box}"
 BIN_PATH="$BASE_DIR/sing-box"
@@ -66,7 +65,6 @@ LOG_MAX_BYTES=$((5 * 1024 * 1024))
 LOG_KEEP_BYTES=$((5 * 1024 * 1024 / 2))
 
 CONF_FILE="$CONF_DIR/config.json"
-REALITY_PUBLIC_FILE="$CONF_DIR/reality-public.key"
 TLS_CERT_FILE="$CONF_DIR/tls-cert.pem"
 TLS_KEY_FILE="$CONF_DIR/tls-key.pem"
 CLIENT_FILES="clash-pc.yaml clash-mobile.yaml singbox-pc.json singbox-android.json singbox-ios.json egern.yaml"
@@ -102,7 +100,7 @@ usage() {
 IPv6-first sing-box installer for Alpine Linux and Debian/Ubuntu.
 
 Installs sing-box and starts five inbounds with random credentials:
-  * VLESS + REALITY (XTLS-Vision)  on 60001/tcp
+  * AnyTLS                         on 60001/tcp
   * Hysteria2                      on 60002/udp
   * TUIC v5                        on 60003/udp
   * Snell v5 (v4 compatible)       on 60004/tcp
@@ -116,9 +114,9 @@ Usage:
   ./sb6.sh --uninstall  stop and remove everything this script created
 
 Environment:
-  SNI                 REALITY camouflage host, also the certificate name for
-                      Hysteria2 and TUIC (default www.tencentcloud.com)
-  REALITY_DEST_PORT   port REALITY forwards the handshake to on $SNI (default 443)
+  SNI                 TLS server name for AnyTLS, Hysteria2 and TUIC, and the
+                      subject of the self-signed certificate
+                      (default www.tencentcloud.com)
 
 Client configs send China and LAN traffic direct and everything else through
 the proxy, with 223.5.5.5 as DNS. They contain credentials and are written to
@@ -128,13 +126,12 @@ Prefers IPv6 for DNS resolution, outbound domains and client links, with IPv4 fa
 Clients must have IPv6 connectivity to use the generated IPv6 server address.
 
 Always installs the latest stable sing-box release; re-running upgrades it.
-REALITY, Hysteria2 and TUIC share one SNI, taken from $SNI. REALITY forwards
-the handshake to $SNI:$REALITY_DEST_PORT, so that host must answer with TLS 1.3
-and HTTP/2. Set it for this host instead of editing the file:
+AnyTLS, Hysteria2 and TUIC share one self-signed certificate and the SNI from
+$SNI. Clients skip certificate verification, so the SNI is camouflage only and
+does not need to resolve to a live site:
 
   sudo SNI=www.example.com sh sb6.sh
 
-Hysteria2 and TUIC use a self-signed certificate; clients skip verification.
 Re-running keeps the existing credentials; --uninstall removes them.
 
 State lives under /root/sing-box (binary, config, logs, pids).
@@ -156,10 +153,9 @@ case "${1:-}" in
   *) die "unknown option: $1 (try --show, --client-config or --uninstall)" ;;
 esac
 
-# REALITY replays the client handshake against $SNI:$REALITY_DEST_PORT, so a
-# malformed value fails at runtime with a TLS error instead of here. Reject
-# schemes, ports, paths and IPs: the SNI must be the bare host name of a real
-# TLS 1.3 + HTTP/2 site.
+# The SNI becomes the certificate CN/SAN and the ClientHello server name, so a
+# malformed value produces a client-side TLS error instead of a config error.
+# Reject schemes, ports, paths and IPs; a bare host name is required.
 validate_sni() {
   case "$SNI" in
     ''|*[!A-Za-z0-9.-]*) die "SNI must be a bare host name such as www.example.com (got: '$SNI')" ;;
@@ -171,19 +167,9 @@ validate_sni() {
   esac
 }
 
-validate_dest_port() {
-  case "$REALITY_DEST_PORT" in
-    ''|*[!0-9]*) die "REALITY_DEST_PORT must be a number (got: '$REALITY_DEST_PORT')" ;;
-  esac
-  if [ "$REALITY_DEST_PORT" -lt 1 ] || [ "$REALITY_DEST_PORT" -gt 65535 ]; then
-    die "REALITY_DEST_PORT must be between 1 and 65535 (got: $REALITY_DEST_PORT)"
-  fi
-}
-
 # Check bad input before the root prompt, so a typo does not cost a sudo round trip.
 if [ "$MODE" = install ]; then
   validate_sni
-  validate_dest_port
 fi
 
 case "$MODE" in
@@ -346,45 +332,49 @@ ensure_dirs() {
 }
 
 # Clients keep working after a re-run because the saved credentials are written back.
+# TUIC keeps the UUID that the upstream VLESS inbound used, so an upgrade from
+# the REALITY version does not invalidate the TUIC client.
 reuse_credentials() {
-  [ -s "$CONF_FILE" ] && [ -s "$REALITY_PUBLIC_FILE" ] || return 1
+  [ -s "$CONF_FILE" ] || return 1
   saved_settings=$(jq -er '
-    (.inbounds[] | select(.type == "vless")) as $vless |
+    (.inbounds[] | select(.type == "tuic")) as $tuic |
     (.inbounds[] | select(.type == "hysteria2")) as $hy2 |
     (.inbounds[] | select(.type == "snell" and .version == 5)) as $snell |
-    [$vless.users[0].uuid, $vless.tls.reality.private_key,
-     $vless.tls.reality.short_id[0], $hy2.users[0].password, $snell.psk] |
+    [$tuic.users[0].uuid, $hy2.users[0].password, $snell.psk] |
     if all(.[]; type == "string" and length > 0) then @tsv
     else error("missing saved credentials") end
   ' "$CONF_FILE" 2>/dev/null) || return 1
-  IFS="$(printf '\t')" read -r VLESS_UUID REALITY_PRIVATE REALITY_SHORT_ID HY2_PASSWORD SNELL_PSK << SAVED
+  IFS="$(printf '\t')" read -r TUIC_UUID HY2_PASSWORD SNELL_PSK << SAVED
 $saved_settings
 SAVED
-  REALITY_PUBLIC=$(cat "$REALITY_PUBLIC_FILE")
+  # AnyTLS did not exist in older installs; a missing password is not an error.
+  ANYTLS_PASSWORD=$(jq -r '
+    (.inbounds[] | select(.type == "anytls") | .users[0].password) // empty
+  ' "$CONF_FILE" 2>/dev/null) || ANYTLS_PASSWORD=""
 }
 
 generate_credentials() {
   if reuse_credentials; then
     ok "keeping existing credentials"
-    return 0
+  else
+    [ ! -s "$CONF_FILE" ] || warn "could not read the existing credentials; clients must be updated"
+    log "generating fresh credentials"
+    TUIC_UUID=$("$BIN_PATH" generate uuid) || die "could not generate TUIC UUID"
+    HY2_PASSWORD=$(openssl rand -hex 16) || die "could not generate Hysteria2 password"
+    SNELL_PSK=$(openssl rand -hex 32) || die "could not generate Snell key"
+    ANYTLS_PASSWORD=""
   fi
-  [ ! -s "$CONF_FILE" ] || warn "could not read the existing credentials; clients must be updated"
-  log "generating fresh credentials"
-  VLESS_UUID=$("$BIN_PATH" generate uuid) || die "could not generate VLESS UUID"
-  reality_keypair=$("$BIN_PATH" generate reality-keypair) || die "could not generate REALITY key pair"
-  REALITY_PRIVATE=$(printf '%s\n' "$reality_keypair" | awk '/^PrivateKey:/{print $2}')
-  REALITY_PUBLIC=$(printf '%s\n' "$reality_keypair" | awk '/^PublicKey:/{print $2}')
-  [ -n "$VLESS_UUID" ] && [ -n "$REALITY_PRIVATE" ] && [ -n "$REALITY_PUBLIC" ] || die "invalid generated credentials"
-  REALITY_SHORT_ID=$(openssl rand -hex 8) || die "could not generate REALITY short ID"
-  HY2_PASSWORD=$(openssl rand -hex 16) || die "could not generate Hysteria2 password"
-  SNELL_PSK=$(openssl rand -hex 32) || die "could not generate Snell key"
+  if [ -z "$ANYTLS_PASSWORD" ]; then
+    log "generating AnyTLS password"
+    ANYTLS_PASSWORD=$(openssl rand -hex 16) || die "could not generate AnyTLS password"
+  fi
 }
 
 write_config() (
   umask 077
   # Set permissions before writing, including when replacing an existing file.
-  touch "$CONF_FILE" "$REALITY_PUBLIC_FILE" "$TLS_CERT_FILE" "$TLS_KEY_FILE"
-  chmod 600 "$CONF_FILE" "$REALITY_PUBLIC_FILE" "$TLS_CERT_FILE" "$TLS_KEY_FILE"
+  touch "$CONF_FILE" "$TLS_CERT_FILE" "$TLS_KEY_FILE"
+  chmod 600 "$CONF_FILE" "$TLS_CERT_FILE" "$TLS_KEY_FILE"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
     -keyout "$TLS_KEY_FILE" -out "$TLS_CERT_FILE" -days 3650 \
     -subj "/CN=$SNI" -addext "subjectAltName=DNS:$SNI" >/dev/null 2>&1 \
@@ -409,34 +399,21 @@ write_config() (
   },
   "inbounds": [
     {
-      "type": "vless",
-      "tag": "vless-reality-in",
+      "type": "anytls",
+      "tag": "anytls-in",
       "listen": "::",
       "listen_port": 60001,
       "users": [
         {
           "name": "default",
-          "uuid": "$VLESS_UUID",
-          "flow": "xtls-rprx-vision"
+          "password": "$ANYTLS_PASSWORD"
         }
       ],
       "tls": {
         "enabled": true,
         "server_name": "$SNI",
-        "reality": {
-          "enabled": true,
-          "handshake": {
-            "server": "$SNI",
-            "server_port": $REALITY_DEST_PORT
-          },
-          "private_key": "$REALITY_PRIVATE",
-          "short_id": [
-            "$REALITY_SHORT_ID"
-          ]
-        }
-      },
-      "multiplex": {
-        "enabled": true
+        "certificate_path": "$TLS_CERT_FILE",
+        "key_path": "$TLS_KEY_FILE"
       }
     },
     {
@@ -469,7 +446,7 @@ write_config() (
       "users": [
         {
           "name": "default",
-          "uuid": "$VLESS_UUID",
+          "uuid": "$TUIC_UUID",
           "password": "$HY2_PASSWORD"
         }
       ],
@@ -517,41 +494,27 @@ write_config() (
   }
 }
 CONFIG
-  printf '%s\n' "$REALITY_PUBLIC" > "$REALITY_PUBLIC_FILE"
 )
 
 load_credentials() {
   command -v jq >/dev/null 2>&1 || die "jq is required to read the saved configuration"
   client_settings=$(jq -er '
-    (.inbounds[] | select(.type == "vless")) as $vless |
+    (.inbounds[] | select(.type == "tuic")) as $tuic |
     (.inbounds[] | select(.type == "hysteria2")) as $hy2 |
     (.inbounds[] | select(.type == "snell" and .version == 5)) as $snell |
-    [$vless.users[0].uuid, $vless.tls.server_name,
-     $vless.tls.reality.short_id[0], $hy2.users[0].password, $snell.psk] |
+    [$tuic.users[0].uuid, $tuic.tls.server_name,
+     $hy2.users[0].password, $snell.psk] |
     if all(.[]; type == "string" and length > 0) then @tsv
     else error("missing client settings") end
   ' "$CONF_FILE") || die "could not read credentials from $CONF_FILE"
   [ -n "$client_settings" ] || die "no client credentials found in $CONF_FILE"
-  IFS="$(printf '\t')" read -r VLESS_UUID SNI REALITY_SHORT_ID HY2_PASSWORD SNELL_PSK << SETTINGS
+  IFS="$(printf '\t')" read -r TUIC_UUID SNI HY2_PASSWORD SNELL_PSK << SETTINGS
 $client_settings
 SETTINGS
-  [ -s "$REALITY_PUBLIC_FILE" ] || die "missing $REALITY_PUBLIC_FILE; re-run sb6.sh to generate credentials"
-  REALITY_PUBLIC=$(cat "$REALITY_PUBLIC_FILE")
-}
-
-check_reality_dest() {
-  log "checking REALITY destination $SNI:$REALITY_DEST_PORT"
-  if command -v timeout >/dev/null 2>&1; then
-    REALITY_CHECK=$(timeout 10 openssl s_client -connect "$SNI:$REALITY_DEST_PORT" \
-        -servername "$SNI" -alpn h2 </dev/null 2>/dev/null || true)
-  else
-    REALITY_CHECK=$(openssl s_client -connect "$SNI:$REALITY_DEST_PORT" \
-        -servername "$SNI" -alpn h2 </dev/null 2>/dev/null || true)
-  fi
-  case "$REALITY_CHECK" in
-    *TLSv1.3*) ok "destination speaks TLS 1.3" ;;
-    *) warn "could not confirm TLS 1.3 from $SNI -- REALITY clients may fail" ;;
-  esac
+  # Tolerate a configuration written before AnyTLS replaced REALITY.
+  ANYTLS_PASSWORD=$(jq -r '
+    (.inbounds[] | select(.type == "anytls") | .users[0].password) // empty
+  ' "$CONF_FILE" 2>/dev/null) || ANYTLS_PASSWORD=""
 }
 
 # Runs before every start because a container restart resets these settings. Writes
@@ -755,7 +718,7 @@ start_service() {
 verify_listening() {
   sleep 2
   failed=0
-  for p in "$VLESS_PORT/tcp" "$HY2_PORT/udp" "$TUIC_PORT/udp" "$SNELL_PORT/tcp" "$SNELL_V6_PORT/tcp"; do
+  for p in "$ANYTLS_PORT/tcp" "$HY2_PORT/udp" "$TUIC_PORT/udp" "$SNELL_PORT/tcp" "$SNELL_V6_PORT/tcp"; do
     port=${p%/*}
     proto=${p#*/}
     if command -v ss >/dev/null 2>&1; then
@@ -780,7 +743,7 @@ verify_listening() {
     fi
     exit 1
   fi
-  ok "listening on $VLESS_PORT/tcp, $HY2_PORT/udp, $TUIC_PORT/udp, $SNELL_PORT/tcp and $SNELL_V6_PORT/tcp"
+  ok "listening on $ANYTLS_PORT/tcp, $HY2_PORT/udp, $TUIC_PORT/udp, $SNELL_PORT/tcp and $SNELL_V6_PORT/tcp"
 }
 
 public_ip() {
@@ -836,13 +799,15 @@ show_links() {
     printf '  ipv4        %s\n' "$SERVER_IPV4"
   fi
 
-  print_section "VLESS + REALITY" "$VLESS_PORT/tcp"
-  printf '  vless://%s@%s:%s?encryption=none&flow=xtls-rprx-vision&security=reality&sni=%s&fp=chrome&pbk=%s&sid=%s&type=tcp#reality\n' \
-    "$VLESS_UUID" "$URI_SERVER" "$VLESS_PORT" "$SNI" "$REALITY_PUBLIC" "$REALITY_SHORT_ID"
-  printf '  uuid        %s\n' "$VLESS_UUID"
-  printf '  public key  %s\n' "$REALITY_PUBLIC"
-  printf '  short id    %s\n' "$REALITY_SHORT_ID"
-  printf '  sni         %s\n' "$SNI"
+  if [ -n "$ANYTLS_PASSWORD" ]; then
+    print_section "AnyTLS" "$ANYTLS_PORT/tcp"
+    printf '  anytls://%s@%s:%s?sni=%s&insecure=1#anytls\n' \
+      "$ANYTLS_PASSWORD" "$URI_SERVER" "$ANYTLS_PORT" "$SNI"
+    printf '  password    %s\n' "$ANYTLS_PASSWORD"
+    printf '  sni         %s\n' "$SNI"
+  else
+    warn "no AnyTLS inbound in $CONF_FILE; re-run sb6.sh to add it"
+  fi
 
   print_section "Hysteria2" "$HY2_PORT/udp"
   printf '  hysteria2://%s@%s:%s?sni=%s&alpn=h3&insecure=1#hysteria2\n' \
@@ -852,8 +817,8 @@ show_links() {
 
   print_section "TUIC v5" "$TUIC_PORT/udp"
   printf '  tuic://%s:%s@%s:%s?sni=%s&alpn=h3&congestion_control=bbr&udp_relay_mode=native&allow_insecure=1#tuic\n' \
-    "$VLESS_UUID" "$HY2_PASSWORD" "$URI_SERVER" "$TUIC_PORT" "$SNI"
-  printf '  uuid        %s\n' "$VLESS_UUID"
+    "$TUIC_UUID" "$HY2_PASSWORD" "$URI_SERVER" "$TUIC_PORT" "$SNI"
+  printf '  uuid        %s\n' "$TUIC_UUID"
   printf '  password    %s\n' "$HY2_PASSWORD"
   printf '  sni         %s\n' "$SNI"
 
@@ -968,35 +933,23 @@ singbox_client_config() {
     {
       "type": "selector",
       "tag": "PROXY",
-      "outbounds": ["reality", "hysteria2", "tuic", "snell-v5", "snell-v6"],
-      "default": "reality"
+      "outbounds": ["anytls", "hysteria2", "tuic", "snell-v5", "snell-v6"],
+      "default": "anytls"
     },
     {
-      "type": "vless",
-      "tag": "reality",
+      "type": "anytls",
+      "tag": "anytls",
       "server": "$SERVER",
-      "server_port": $VLESS_PORT,
-      "uuid": "$VLESS_UUID",
-      "flow": "xtls-rprx-vision",
+      "server_port": $ANYTLS_PORT,
+      "password": "$ANYTLS_PASSWORD",
       "tls": {
         "enabled": true,
         "server_name": "$SNI",
+        "insecure": true,
         "utls": {
           "enabled": true,
           "fingerprint": "chrome"
-        },
-        "reality": {
-          "enabled": true,
-          "public_key": "$REALITY_PUBLIC",
-          "short_id": "$REALITY_SHORT_ID"
         }
-      },
-      "multiplex": {
-        "enabled": true,
-        "protocol": "h2mux",
-        "max_connections": 4,
-        "min_streams": 4,
-        "padding": true
       }
     },
     {
@@ -1017,7 +970,7 @@ singbox_client_config() {
       "tag": "tuic",
       "server": "$SERVER",
       "server_port": $TUIC_PORT,
-      "uuid": "$VLESS_UUID",
+      "uuid": "$TUIC_UUID",
       "password": "$HY2_PASSWORD",
       "congestion_control": "bbr",
       "udp_relay_mode": "native",
@@ -1145,26 +1098,15 @@ dns:
     "+.local": system
     "+.home.arpa": system
 proxies:
-  - name: reality
-    type: vless
+  - name: anytls
+    type: anytls
     server: "$SERVER"
-    port: $VLESS_PORT
-    uuid: "$VLESS_UUID"
-    flow: xtls-rprx-vision
-    packet-encoding: xudp
-    udp: true
-    tls: true
-    servername: "$SNI"
+    port: $ANYTLS_PORT
+    password: "$ANYTLS_PASSWORD"
     client-fingerprint: chrome
-    reality-opts:
-      public-key: "$REALITY_PUBLIC"
-      short-id: "$REALITY_SHORT_ID"
-    smux:
-      enabled: true
-      protocol: h2mux
-      max-connections: 4
-      min-streams: 4
-      padding: true
+    udp: true
+    sni: "$SNI"
+    skip-cert-verify: true
   - name: hysteria2
     type: hysteria2
     server: "$SERVER"
@@ -1178,7 +1120,7 @@ proxies:
     type: tuic
     server: "$SERVER"
     port: $TUIC_PORT
-    uuid: "$VLESS_UUID"
+    uuid: "$TUIC_UUID"
     password: "$HY2_PASSWORD"
     congestion-controller: bbr
     udp-relay-mode: native
@@ -1198,7 +1140,7 @@ proxy-groups:
   - name: PROXY
     type: select
     proxies:
-      - reality
+      - anytls
       - hysteria2
       - tuic
       - snell-v5
@@ -1276,19 +1218,14 @@ dns:
         match: home.arpa
         value: system
 proxies:
-  - vless:
-      name: reality
+  - anytls:
+      name: anytls
       server: "$SERVER"
-      port: $VLESS_PORT
-      user_id: "$VLESS_UUID"
-      flow: xtls-rprx-vision
+      port: $ANYTLS_PORT
+      password: "$ANYTLS_PASSWORD"
+      sni: "$SNI"
       udp_relay: true
-      transport:
-        tls:
-          sni: "$SNI"
-          reality:
-            public_key: "$REALITY_PUBLIC"
-            short_id: "$REALITY_SHORT_ID"
+      skip_tls_verify: true
   - hysteria2:
       name: hysteria2
       server: "$SERVER"
@@ -1300,7 +1237,7 @@ proxies:
       name: tuic
       server: "$SERVER"
       port: $TUIC_PORT
-      uuid: "$VLESS_UUID"
+      uuid: "$TUIC_UUID"
       password: "$HY2_PASSWORD"
       udp_relay_mode: native
       alpn:
@@ -1319,7 +1256,7 @@ policy_groups:
   - select:
       name: PROXY
       policies:
-        - reality
+        - anytls
         - hysteria2
         - tuic
         - snell-v5
@@ -1422,7 +1359,7 @@ uninstall() {
 
 do_install() {
   log "distribution: $DISTRO ($DISTRO_FAMILY), init: $INIT"
-  log "REALITY SNI: $SNI:$REALITY_DEST_PORT"
+  log "TLS SNI: $SNI"
   if [ "$DISTRO_FAMILY" = unknown ] && [ "$INIT" = none ]; then
     warn "unrecognised platform; continuing with manual dependency handling"
   fi
@@ -1441,8 +1378,7 @@ do_install() {
   fi
   ok "configuration validated"
 
-  check_reality_dest
-  rm -f "$CONF_DIR/tune.sh"
+  rm -f "$CONF_DIR/tune.sh" "$CONF_DIR/reality-public.key"
 
   stop_existing
   install_service
